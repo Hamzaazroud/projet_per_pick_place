@@ -37,7 +37,7 @@ typedef struct {
 } position  ;
 
 extern Robot robot;
-
+extern volatile uint8_t p1_pending   ;
 
 // PROTOTYPES
 void auto_motor_position(Robot *robot) ;

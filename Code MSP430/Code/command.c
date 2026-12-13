@@ -1,5 +1,13 @@
 #include "command.h"
 #include "math.h"
+volatile uint8_t p1_pending = 0;
+
+void check_motion_done(void) {
+    if (p1_pending && abs_steps_x == 0 && abs_steps_y == 0 && !x_pending) {
+        p1_pending = 0;
+        uart_put_string("<P1>");
+    }
+}
 
 Robot robot = {0, 0, MM_BY_TOUR * TIMER_FREQ / (2*STEP_BY_TOUR*TB0CCR0), 0};
 static const position tab_pos[] = {
@@ -16,13 +24,12 @@ void set_position_command(Robot *robot) {
     long delta_x, delta_y;
     float posy;
 
-    // Mouvement déjà en cours : on ignore
     if(abs_steps_x != 0 || abs_steps_y != 0 || x_pending) return;
 
     delta_x = mmToStep((float)robot->x) - pos_x;
     delta_y = mmToStep((float)robot->y) - pos_y;
 
-    // Axe X : low = avant (+), high = arrière (-)
+   
     if(delta_x >= 0){
         GPIO_setOutputLowOnPin(DIR_MX1_PORT, DIR_MX1_PIN);
         GPIO_setOutputLowOnPin(DIR_MX2_PORT, DIR_MX2_PIN);
@@ -33,7 +40,7 @@ void set_position_command(Robot *robot) {
         dir_x = -1;
     }
 
-    // Axe Y : high = avant (+), low = arrière (-)
+   
     if(delta_y >= 0){
         GPIO_setOutputHighOnPin(DIR_MY_PORT, DIR_MY_PIN);
         dir_y = +1;
@@ -45,27 +52,32 @@ void set_position_command(Robot *robot) {
     abs_steps_x = (delta_x >= 0) ? delta_x : -delta_x;
     abs_steps_y = (delta_y >= 0) ? delta_y : -delta_y;
 
-    posy = getPosY_mm();
-    x_pending = 0;
+    posy = getPosY_mm(); 
 
+    x_pending = 0;
+    p1_pending =1 ;
     if(abs_steps_x != 0 || abs_steps_y != 0){
         if(delta_y < 0 && abs_steps_x != 0 && abs_steps_y != 0
            && posy >= (BOX_POSITION_Y - 3*DELTA)){
-            // Zone du box : Y d'abord, puis X
             x_pending_steps = abs_steps_x;
             abs_steps_x = 0;
             x_pending = 1;
+            p1_pending = 1 ;
             enableMotors(0, 1);
             timer_on();
+
         } else {
-            // Cas normal : X et Y ensemble
+        
             enableMotors(1, 1);
             timer_on();
         }
-    }
+        
 
-    uart_put_string("<P1>");
+       
+    }
 }
+    
+         
 
 void set_speed_command(const char *command, Robot *robot){
     int commanded_speed = 0;
@@ -81,9 +93,9 @@ void set_speed_command(const char *command, Robot *robot){
         timer_off();
         TB0CCR0 = (MM_BY_TOUR * TIMER_FREQ) / (2 * STEP_BY_TOUR * robot->v);
 
-        uart_put_string("<S1>"); // ACK OK
+        //uart_put_string("<S1>"); // ACK OK
     } else {
-        uart_put_string("<S0>"); // Erreur : vitesse hors limites
+        //uart_put_string("<S0>"); // Erreur : vitesse hors limites
     }
 }
 
@@ -101,6 +113,8 @@ void get_command(const char *command) {
 
     switch(command[0]){
         case 'P': // Set Position Command
+   
+     //uart_put_string("<P0>");
             sscanf(command, "P%d-%d", &(robot.x), &(robot.y));
             set_position_command(&robot);
             break;
@@ -117,61 +131,57 @@ void get_command(const char *command) {
             abs_steps_y = 0;
             x_pending = 0;
             break;
-        case 'J':
+        case 'M':
             move(command);
             break;
         case 'R':
             auto_motor_position(&robot);
             break;
         default:
-            uart_put_string("ERROR - Invalid Command");
+            //uart_put_string("ERROR - Invalid Command");
             break;
     }
 }
 
 void move(const char *Command) {
-    int indice = 0;
+    const char *indice = Command + 1;
 
-    sscanf(Command, "J%d", &indice);
-
-    switch (indice) {
-    case 1:
+    if (strcmp(indice, "up") == 0) {
         GPIO_setOutputLowOnPin(DIR_MX1_PORT, DIR_MX1_PIN);
         GPIO_setOutputLowOnPin(DIR_MX2_PORT, DIR_MX2_PIN);
-        dir_x = +1;
+      
         abs_steps_x = 2000;
         abs_steps_y = 0;
         enableMotors(1, 0);
         timer_on();
-        break;
-    case 2:
+    }
+    else if (strcmp(indice, "down") == 0) {
         GPIO_setOutputHighOnPin(DIR_MX1_PORT, DIR_MX1_PIN);
         GPIO_setOutputHighOnPin(DIR_MX2_PORT, DIR_MX2_PIN);
-        dir_x = -1;
+      
         abs_steps_x = 2000;
         abs_steps_y = 0;
         enableMotors(1, 0);
         timer_on();
-        break;
-    case 3:
+    }
+    else if (strcmp(indice, "right") == 0) {
         GPIO_setOutputHighOnPin(DIR_MY_PORT, DIR_MY_PIN);
-        dir_y = +1;
+       
         abs_steps_x = 0;
         abs_steps_y = 2000;
         enableMotors(0, 1);
         timer_on();
-        break;
-    case 4:
+    }
+    else if (strcmp(indice, "left") == 0) {
         GPIO_setOutputLowOnPin(DIR_MY_PORT, DIR_MY_PIN);
-        dir_y = -1;
+       
         abs_steps_x = 0;
         abs_steps_y = 2000;
         enableMotors(0, 1);
         timer_on();
-        break;
-    default:
-        uart_put_string("ERROR - Invalid Command");
-        break;
+    }
+    else {
+        //uart_put_string("ERROR - Invalid Command");
     }
 }
 

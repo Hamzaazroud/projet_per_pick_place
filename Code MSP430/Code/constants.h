@@ -75,10 +75,10 @@
 #define EN_MX2_PIN          GPIO_PIN4
 
 #define FCY_PORT        GPIO_PORT_P1
-#define FCY_PIN         GPIO_PIN4
+#define FCY_PIN         GPIO_PIN5
 
 #define FCX_PORT        GPIO_PORT_P1
-#define FCX_PIN         GPIO_PIN5
+#define FCX_PIN         GPIO_PIN4
 
 #define PIECE_POSITION_X     147 
 #define PIECE_POSITION_Y    20

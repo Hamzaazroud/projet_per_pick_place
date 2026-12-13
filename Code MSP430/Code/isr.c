@@ -7,7 +7,6 @@
 #include "isr.h"
 #define F_CP 1000000UL
 #define delay_ms(x) __delay_cycles((F_CP/1000)*x)
-
 volatile unsigned int rx_index=0, command_flag=0;
 
 void send_position(void);
@@ -20,7 +19,8 @@ static int long_to_str(long v, char *buf){
     while(v > 0){ tmp[i++] = '0' + (v % 10); v /= 10; }
     while(i > 0) buf[n++] = tmp[--i];
     return n;
-}
+} 
+volatile  int send =1;
 
 #pragma vector = TIMER0_B0_VECTOR
 __interrupt void ISR_TB0_CCR0_MOTORX(void){
@@ -30,7 +30,8 @@ __interrupt void ISR_TB0_CCR0_MOTORX(void){
         GPIO_toggleOutputOnPin(STEP_MX2_PORT, STEP_MX2_PIN);
         if(timer_compt & 1) pos_x += dir_x;
     } else {
-        abs_steps_x = 0;
+        abs_steps_x = 0; 
+
     }
 
     if(timer_compt < (2*abs_steps_y)){
@@ -46,6 +47,13 @@ __interrupt void ISR_TB0_CCR0_MOTORX(void){
         TB0CTL |= MC__STOP;
         TB0R = 0;
         timer_compt = 0;
+        if (send == 1 ) {
+        uart_put_string("<P1>");
+        send = 0 ; 
+        }
+
+  
+        
 
         if(x_pending){                   
             x_pending = 0;
@@ -53,7 +61,12 @@ __interrupt void ISR_TB0_CCR0_MOTORX(void){
             enableMotors(1, 0);        
             timer_on();
         }
+     else if(p1_pending){          // les deux moteurs sont vraiment finis
+            p1_pending = 0;
+            uart_put_string("<P1>");
+        }
     }
+   
 }
 
 // Envoi bloquant sur UART1 (n'utilise pas l'interruption TX)
@@ -99,7 +112,7 @@ __interrupt void ISR_CAPTEURS_FDC(void){
     dir_y = +1;
     x_pending = 0;
     pos_y = 0;  robot.y = 0;
-    abs_steps_y = 50;
+    abs_steps_y = 25;
     enableMotorsY(1);
     timer_on();
 }
@@ -125,7 +138,7 @@ __interrupt void ISR_EUSCI_A1(void) {
 
             if(RX_received_char == 't'){
                 GPIO_toggleOutputOnPin(LED_RED_PORT, LED_RED_PIN);
-                send_position();
+                
             }
 
             if(rx_index==0){
