@@ -45,7 +45,8 @@ __interrupt void ISR_TB0_CCR0_MOTORX(void){
         timer_compt++;
     } else {
         TB0CTL |= MC__STOP;
-        TB0R = 0;
+        TB0R = 0; 
+     
         timer_compt = 0;
         if (send == 1 ) {
         uart_put_string("<P1>");
@@ -231,6 +232,7 @@ __interrupt void USCI_A0_ISR(void){
 
             if(RX_received_char == 't'){
                 GPIO_toggleOutputOnPin(LED_RED_PORT, LED_RED_PIN);
+                send_position() ;
             }
             break;
 

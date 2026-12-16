@@ -11,7 +11,7 @@ void check_motion_done(void) {
 
 Robot robot = {0, 0, MM_BY_TOUR * TIMER_FREQ / (2*STEP_BY_TOUR*TB0CCR0), 0};
 static const position tab_pos[] = {
-    { PIECE_POSITION_X,         PIECE_POSITION_Y,             100 },
+    { PIECE_POSITION_X,         PIECE_POSITION_Y,             50 },
     { BOX_POSITION_X,           BOX_POSITION_Y,              14 },
     { BOX_POSITION_X,           BOX_POSITION_Y - DELTA,       14 },
     { BOX_POSITION_X,           BOX_POSITION_Y - 2 * DELTA,   14 },
@@ -104,7 +104,8 @@ void home_position_command(const char *command, Robot *robot){
     HomePositionXY(1,1);
     abs_steps_x = 4000;
     abs_steps_y = 4000;
-
+    dir_x = 0 ; 
+    dir_y = 0 ;
     enableMotors(1, 1);
     timer_on();
 }
@@ -129,7 +130,9 @@ void get_command(const char *command) {
             timer_off();
             abs_steps_x = 0;
             abs_steps_y = 0;
-            x_pending = 0;
+            x_pending = 0; 
+            dir_x = 0 ; 
+            dir_y = 0 ;
             break;
         case 'M':
             move(command);
@@ -149,7 +152,7 @@ void move(const char *Command) {
     if (strcmp(indice, "up") == 0) {
         GPIO_setOutputLowOnPin(DIR_MX1_PORT, DIR_MX1_PIN);
         GPIO_setOutputLowOnPin(DIR_MX2_PORT, DIR_MX2_PIN);
-      
+        dir_x = +1 ;
         abs_steps_x = 2000;
         abs_steps_y = 0;
         enableMotors(1, 0);
@@ -158,7 +161,7 @@ void move(const char *Command) {
     else if (strcmp(indice, "down") == 0) {
         GPIO_setOutputHighOnPin(DIR_MX1_PORT, DIR_MX1_PIN);
         GPIO_setOutputHighOnPin(DIR_MX2_PORT, DIR_MX2_PIN);
-      
+        dir_x = +1 ;
         abs_steps_x = 2000;
         abs_steps_y = 0;
         enableMotors(1, 0);
@@ -169,6 +172,7 @@ void move(const char *Command) {
        
         abs_steps_x = 0;
         abs_steps_y = 2000;
+        dir_y = +1 ; 
         enableMotors(0, 1);
         timer_on();
     }
@@ -177,7 +181,8 @@ void move(const char *Command) {
        
         abs_steps_x = 0;
         abs_steps_y = 2000;
-        enableMotors(0, 1);
+        enableMotors(0, 1); 
+        dir_y -1 ;
         timer_on();
     }
     else {
@@ -205,16 +210,18 @@ void auto_motor_position(Robot *robot) {
 
 bool in_circle(Robot *robot, const position *tab_pos, int n, int *tx, int *ty) {
     int i;
-    int cx = (int)getPosX_mm();     // position réelle
+    int cx = (int)getPosX_mm();     
     int cy = (int)getPosY_mm();
     for (i = 0; i < n; i++) {
         int dx = tab_pos[i].x - cx;
         int dy = tab_pos[i].y - cy;
-        if ((long)dx*dx + (long)dy*dy < (long)tab_pos[i].rayon * tab_pos[i].rayon) {
+        if (dx*dx + dy*dy < tab_pos[i].rayon * tab_pos[i].rayon) {
             *tx = tab_pos[i].x;
             *ty = tab_pos[i].y;
             return true;
         }
+
     }
+
     return false;
 }
